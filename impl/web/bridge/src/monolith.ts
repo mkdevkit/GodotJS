@@ -71,7 +71,17 @@ type JSWorkerLike = { onmessage: JSWorkerOnMessage };
 type GodotWorkerModule = { JSWorkerParent: JSWorkerLike };
 type GodotWorkerGlobal = { require?: (module_name: "godot.worker") => GodotWorkerModule };
 
-let JSWorkerParent: null | undefined | JSWorkerLike = ENVIRONMENT_IS_PTHREAD ? undefined : null;
+// Emscripten only defines ENVIRONMENT_IS_PTHREAD / PThread in threaded web builds.
+declare const ENVIRONMENT_IS_PTHREAD: undefined | boolean;
+declare const PThread: undefined | EmscriptenPThread;
+
+const jsbb_environment_is_pthread = typeof ENVIRONMENT_IS_PTHREAD !== "undefined" && ENVIRONMENT_IS_PTHREAD;
+
+function jsbb_get_emscripten_pthread(): EmscriptenPThread | undefined {
+    return typeof PThread !== "undefined" ? PThread : undefined;
+}
+
+let JSWorkerParent: null | undefined | JSWorkerLike = jsbb_environment_is_pthread ? undefined : null;
 
 function getJSWorkerParent(): null | JSWorkerLike {
     if (typeof JSWorkerParent !== "undefined") {
@@ -1917,7 +1927,7 @@ class _jsbb_ {
 
     static post_message_to_worker(pthread_id: number, data: unknown, transfer_id?: number): boolean {
         try {
-            const worker = PThread?.pthreads[pthread_id];
+            const worker = jsbb_get_emscripten_pthread()?.pthreads[pthread_id];
 
             if (!worker) {
                 return false;
@@ -1942,18 +1952,19 @@ class _jsbb_ {
     }
 
     private static install_pthread_worker_listener_hook(): void {
-        if (ENVIRONMENT_IS_PTHREAD || !PThread) {
+        const em_pthread = jsbb_get_emscripten_pthread();
+        if (jsbb_environment_is_pthread || !em_pthread) {
             return;
         }
 
-        const original_get_new_worker = PThread.getNewWorker;
+        const original_get_new_worker = em_pthread.getNewWorker;
 
         if (original_get_new_worker.__jsb_wrapped) {
             return;
         }
 
         const wrapped_get_new_worker: typeof original_get_new_worker = (() => {
-            const worker = original_get_new_worker.call(PThread);
+            const worker = original_get_new_worker.call(em_pthread);
 
             if (worker) {
 				// Install our own message listener (in addition to what Emscripten puts in place)
@@ -1980,11 +1991,11 @@ class _jsbb_ {
         });
         wrapped_get_new_worker.__jsb_wrapped = true;
 
-        PThread.getNewWorker = wrapped_get_new_worker;
+        em_pthread.getNewWorker = wrapped_get_new_worker;
     }
 
     private static dispatch_direct_worker_message(data: unknown, sender_pthread_id?: number): void {
-        if (ENVIRONMENT_IS_PTHREAD) {
+        if (jsbb_environment_is_pthread) {
             const worker_parent = getJSWorkerParent();
 
             if (!worker_parent) {
@@ -2055,12 +2066,12 @@ class _jsbb_ {
                 message
             );
 
-            const is_ready_sentinel_transfer_id = ENVIRONMENT_IS_PTHREAD && transfer_id === 0;
+            const is_ready_sentinel_transfer_id = jsbb_environment_is_pthread && transfer_id === 0;
             const outbound_transfer_id = (transfer_context.native_transfers_used || is_ready_sentinel_transfer_id)
                 ? transfer_id
                 : undefined;
 
-            if (ENVIRONMENT_IS_PTHREAD) {
+            if (jsbb_environment_is_pthread) {
                 const payload: WorkerMessage = {
                     "__jsbMessage": true,
                     "data": rewritten,
@@ -2182,10 +2193,8 @@ declare const global: any;
 declare const require: undefined | ((module_name: string) => any);
 declare const _malloc: EmscriptenModule['_malloc'];
 declare const _free: EmscriptenModule['_free'];
-declare const PThread: undefined | EmscriptenPThread;
-declare const ENVIRONMENT_IS_PTHREAD: undefined | boolean;
 
-if (ENVIRONMENT_IS_PTHREAD && typeof globalThis.addEventListener === "function") {
+if (jsbb_environment_is_pthread && typeof globalThis.addEventListener === "function") {
     globalThis.addEventListener('message', (e: MessageEvent) => {
         if (!jsbb_is_worker_message(e.data)) {
             return;
