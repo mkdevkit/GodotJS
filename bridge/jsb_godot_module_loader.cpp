@@ -105,7 +105,8 @@ namespace jsb
             // dynamic binding: godot class types
             if (const NativeClassInfoPtr class_info = env->expose_godot_object_class(ClassDB::classes.getptr(original_name)))
             {
-                jsb_check(class_info->name == p_type_name);
+                // class_info->name is ClassDB original name (e.g. "Object"), not JS display name (e.g. "GObject").
+                jsb_check(class_info->name == original_name);
                 jsb_check(!class_info->clazz.IsEmpty());
                 info.GetReturnValue().Set(class_info->clazz.Get(isolate));
                 return;

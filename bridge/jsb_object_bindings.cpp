@@ -25,7 +25,7 @@ namespace jsb
         jsb_check(p_class_info);
 
         String class_name = internal::NamingUtil::get_class_name(p_class_info->name);
-        const NativeClassID class_id = p_env->add_native_class(NativeClassType::GodotObject, class_name);
+        const NativeClassID class_id = p_env->add_native_class(NativeClassType::GodotObject, p_class_info->name);
         JSB_LOG(VeryVerbose, "expose godot type %s(%d) as %s", p_class_info->name, class_id, class_name);
 
         // construct type template
@@ -157,8 +157,8 @@ namespace jsb
 
                 class_info->clazz = class_builder.Build();
                 jsb_check(!class_info->clazz.IsEmpty());
-                jsb_check(class_info->name == internal::NamingUtil::get_class_name(p_class_info->name));
-                JSB_LOG(VeryVerbose, "build class info %s (%d) exposed as %s, addr: %s", p_class_info->name, class_id, class_info->name, class_info.ptr());
+                jsb_check(class_info->name == p_class_info->name);
+                JSB_LOG(VeryVerbose, "build class info %s (%d) exposed as %s, addr: %s", p_class_info->name, class_id, class_name, class_info.ptr());
                 if (r_class_id) *r_class_id = class_id;
                 return class_info;
             }

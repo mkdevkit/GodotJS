@@ -566,7 +566,7 @@ namespace jsb
         /**
          * \brief
          * \param p_type category of the class, a GodotObject class is also registered in `godot_classes_index` map
-         * \param p_class_name class_name must be unique if it's a GodotObject class
+         * \param p_class_name ClassDB original name (unique); JS display name may differ
          * \return
          */
         NativeClassID add_native_class(const NativeClassType::Type p_type, const StringName& p_class_name)

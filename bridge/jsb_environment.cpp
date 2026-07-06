@@ -1606,12 +1606,14 @@ namespace jsb
 
         String class_name = internal::NamingUtil::get_class_name(p_class_info->name);
 
-        if (const NativeClassID* it = godot_classes_index_.getptr(class_name))
+        // Index by ClassDB name, not JS display name. Engine Object is exposed as "GObject"
+        // while FairyGUI also has a class named "GObject"; display-name lookup conflates them.
+        if (const NativeClassID* it = godot_classes_index_.getptr(p_class_info->name))
         {
             if (r_class_id) *r_class_id = *it;
             NativeClassInfoPtr class_info = native_classes_.get_value_scoped(*it);
             JSB_LOG(VeryVerbose, "return cached native class %s (%d) addr:%s", class_info->name, *it, class_info.ptr());
-            jsb_check(internal::NamingUtil::get_class_name(class_info->name) == class_name);
+            jsb_check(class_info->name == p_class_info->name);
             jsb_check(!class_info->clazz.IsEmpty());
             return class_info;
         }
